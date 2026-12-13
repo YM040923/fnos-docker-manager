@@ -129,14 +129,18 @@ func main() {
 	listenAddr := os.Getenv("APP_LISTEN_ADDR")
 
 	app := NewApp(dataDir, webDir, getenv("DOCKER_SOCKET", "/var/run/docker.sock"))
-	app.startBootStartupOnce()
-	app.startMonitorLoop()
 	if listenAddr != "" {
+		app.startBootStartupOnce()
+		app.startMonitorLoop()
 		log.Printf("Docker Manager listening on http://%s", listenAddr)
 		if err := http.ListenAndServe(listenAddr, app.routes()); err != nil {
 			log.Fatal(err)
 		}
 		return
+	}
+	if conn, err := net.DialTimeout("unix", socketPath, time.Second); err == nil {
+		conn.Close()
+		log.Fatal("Docker Manager socket is already in use")
 	}
 	_ = os.Remove(socketPath)
 	if err := os.MkdirAll(filepath.Dir(socketPath), 0755); err != nil {
@@ -147,6 +151,8 @@ func main() {
 		log.Fatal(err)
 	}
 	_ = os.Chmod(socketPath, 0660)
+	app.startBootStartupOnce()
+	app.startMonitorLoop()
 	log.Printf("Docker Manager listening on %s", socketPath)
 	if err := http.Serve(listener, app.routes()); err != nil {
 		log.Fatal(err)

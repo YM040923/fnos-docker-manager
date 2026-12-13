@@ -30,6 +30,13 @@ copyDir(templateDir, outDir);
 fs.rmSync(path.join(outDir, "build-fpk.sh"), { force: true });
 fs.rmSync(path.join(outDir, "app"), { recursive: true, force: true });
 copyDir(runtimeDir, path.join(outDir, "app"));
+fs.mkdirSync(path.join(outDir, "wizard"), { recursive: true });
+for (const file of fs.readdirSync(path.join(outDir, "cmd"))) {
+  const script = path.join(outDir, "cmd", file);
+  fs.writeFileSync(script, fs.readFileSync(script, "utf8").replace(/\r\n/g, "\n"));
+  fs.chmodSync(script, 0o755);
+}
+fs.chmodSync(path.join(outDir, "app", "server", "docker-manager"), 0o755);
 
 const manifestPath = path.join(outDir, "manifest");
 const manifest = fs.readFileSync(manifestPath, "utf8").replace("__VERSION__", pkg.version);

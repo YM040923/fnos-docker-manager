@@ -134,13 +134,18 @@ JSON.parse(text(requireEntry(top, "config/privilege")));
 JSON.parse(text(requireEntry(top, "config/resource")));
 
 const installInit = text(requireEntry(top, "cmd/install_init"));
-for (const expected of ["app.pid", "kill -TERM", "app.sock"]) {
+for (const expected of ['main" stop']) {
   if (!installInit.includes(expected)) throw new Error(`install_init missing stale runtime cleanup: ${expected}`);
 }
 
 const mainScript = text(requireEntry(top, "cmd/main"));
 for (const expected of [
   "install_autostart()",
+  "ExecCondition=$SCRIPT_PATH boot-check",
+  "flock -w",
+  "/proc/$pid/exe",
+  "kill -TERM",
+  "app.sock",
   "remove_autostart()",
   "WantedBy=multi-user.target",
   "After=network-online.target docker.service",
@@ -159,12 +164,13 @@ for (const expected of ['main" install-autostart', 'main" start', 'tar -xzf "$pk
 }
 
 const iconSync = text(requireEntry(top, "cmd/icon_sync"));
-for (const expected of ["sync_cached_icon_files()", "dockerstart.Application", "dockermanager.Application", "dockermanager.Manager"]) {
-  if (!iconSync.includes(expected)) throw new Error(`icon_sync missing cache refresh handling: ${expected}`);
+for (const expected of ["TRIM_PKGMETA", "icon_64.png", "icon_256.png", "ICON.PNG", "ICON_256.PNG"]) {
+  if (!iconSync.includes(expected)) throw new Error(`icon_sync missing application icon: ${expected}`);
 }
+if (/\/vol\*|\/var\/cache|find /.test(iconSync)) throw new Error("icon_sync must stay inside the package");
 
 const upgradeInit = text(requireEntry(top, "cmd/upgrade_init"));
-for (const expected of ["restart-after-upgrade", "kill -TERM", "app.sock"]) {
+for (const expected of ["restart-after-upgrade", 'main" status', 'main" stop']) {
   if (!upgradeInit.includes(expected)) throw new Error(`upgrade_init missing restart cleanup: ${expected}`);
 }
 

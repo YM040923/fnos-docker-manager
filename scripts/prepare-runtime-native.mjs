@@ -57,7 +57,7 @@ copyFile(path.join(runtime, "ui", "images", "docker-manager-3d_64.png"), path.jo
 copyFile(path.join(runtime, "ui", "images", "docker-manager-3d_256.png"), path.join(runtime, "www", "images", "docker-manager-3d_256.png"));
 copyFile(path.join(runtime, "ui", "images", "docker-manager-3d.png"), path.join(runtime, "www", "images", "docker-manager-3d.png"));
 
-const goExe = process.env.GO_EXE || "C:\\Users\\ymzwh\\FrpPilot\\tools\\go\\bin\\go.exe";
+const goExe = process.env.GO_EXE || "go";
 const goResult = spawnSync(goExe, ["build", "-o", path.join(runtime, "server", "docker-manager"), "./cmd/docker-manager"], {
   cwd: root,
   env: {

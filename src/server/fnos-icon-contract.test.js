@@ -20,9 +20,8 @@ test("fnOS icon contract uses the canonical desktop launcher id", () => {
   assert.equal(entry.icon, "images/docker-manager-3d_{0}.png");
   assert.equal(uiConfig[".url"]?.["dockerstart.Manager"], undefined);
 
-  assert.match(iconSync, /sync_cached_icon_files\(\)/);
-  assert.match(iconSync, /\/vol\*\/appcenter-downloads/);
-  assert.match(iconSync, /dockerstart\.Application/);
-  assert.match(iconSync, /dockermanager\.Application/);
-  assert.match(iconSync, /dockermanager\.Manager/);
+  assert.match(iconSync, /TRIM_PKGMETA/);
+  assert.match(iconSync, /icon_64\.png" "\$dest\/ICON\.PNG/);
+  assert.match(iconSync, /icon_256\.png" "\$dest\/ICON_256\.PNG/);
+  assert.doesNotMatch(iconSync, /\/vol\*|\/var\/cache|\/var\/apps|find /);
 });

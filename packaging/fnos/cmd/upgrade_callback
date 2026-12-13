@@ -18,7 +18,7 @@ if [ -z "$var_dir" ]; then
 fi
 restart_flag="$var_dir/run/restart-after-upgrade"
 if [ -f "$restart_flag" ]; then
+  "$script_dir/main" start
   rm -f "$restart_flag"
-  "$(dirname "${BASH_SOURCE[0]}")/main" start || true
 fi
 echo "Docker Manager upgrade callback"

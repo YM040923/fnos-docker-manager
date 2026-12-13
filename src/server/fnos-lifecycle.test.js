@@ -16,6 +16,11 @@ test("fnOS lifecycle scripts register the background service for boot startup", 
   const uninstallInit = readScript("uninstall_init");
 
   assert.match(main, /install_autostart\(\)/);
+  assert.match(main, /ExecCondition=\$SCRIPT_PATH boot-check/);
+  assert.match(main, /\/proc\/\$pid\/exe -ef/);
+  assert.match(main, /flock -w/);
+  assert.doesNotMatch(upgradeCallback, /start \|\| true/);
+  assert.doesNotMatch(readScript("upgrade_init"), /kill -/);
   assert.match(main, /remove_autostart\(\)/);
   assert.match(main, /WantedBy=multi-user\.target/);
   assert.match(main, /After=network-online\.target docker\.service/);

@@ -1,19 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-var_dir="${TRIM_PKGVAR:-}"
-if [ -z "$var_dir" ]; then
-  var_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/var"
+if [ -n "${TRIM_PKGVAR:-}" ] && [ -f "$TRIM_PKGVAR/run/app.pid" ]; then
+  "$(dirname "${BASH_SOURCE[0]}")/main" stop
 fi
-pid_file="$var_dir/run/app.pid"
-if [ -f "$pid_file" ]; then
-  pid="$(head -n 1 "$pid_file" | tr -d '[:space:]' || true)"
-  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-    kill -TERM "$pid" 2>/dev/null || true
-    sleep 1
-    kill -KILL "$pid" 2>/dev/null || true
-  fi
-  rm -f "$pid_file"
-fi
-rm -f "${TRIM_APPDEST:-}/app.sock" 2>/dev/null || true
-echo "Docker Manager install init"

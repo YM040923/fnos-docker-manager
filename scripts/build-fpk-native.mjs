@@ -132,7 +132,9 @@ function main() {
   ];
   for (const folder of ["cmd", "config", "wizard"]) {
     topEntries.push({ name: `${folder}/`, directory: true, mode: 0o755 });
-    for (const file of listFiles(path.join(root, "packaging", "fnos", folder))) {
+    const folderPath = path.join(root, "packaging", "fnos", folder);
+    if (folder === "wizard" && !fs.existsSync(folderPath)) continue;
+    for (const file of listFiles(folderPath)) {
       topEntries.push({
         name: `${folder}/${file.rel}`,
         full: file.full,

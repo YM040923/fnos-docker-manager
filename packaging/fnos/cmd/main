@@ -13,18 +13,10 @@ resolve_path() {
   esac
 }
 
-resolve_package_base() {
-  if [ -n "${TRIM_APPDEST:-}" ]; then
-    resolve_path "$TRIM_APPDEST"
-    return
-  fi
-  cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd
-}
-
-PACKAGE_BASE="$(resolve_package_base)"
-APP_DIR="$(resolve_path "${DOCKER_MANAGER_APP_DIR:-${TRIM_APPDEST:-$PACKAGE_BASE}}")"
+PACKAGE_BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_DIR="$(resolve_path "${DOCKER_MANAGER_APP_DIR:-${TRIM_APPDEST:-$PACKAGE_BASE/target}}")"
 VAR_DIR="$(resolve_path "${DOCKER_MANAGER_VAR_DIR:-${TRIM_PKGVAR:-$PACKAGE_BASE/var}}")"
-SCRIPT_PATH="$(resolve_path "${BASH_SOURCE[0]}")"
+SCRIPT_PATH=/var/apps/dockerstart/cmd/main
 RUN_DIR="$VAR_DIR/run"
 LOG_DIR="$VAR_DIR/logs"
 SERVICE_NAME="dockerstart.service"
@@ -44,11 +36,11 @@ ensure_runtime_dirs() {
   mkdir -p "$RUN_DIR" "$LOG_DIR"
 }
 
-ensure_runtime_dirs
-
-"$(dirname "${BASH_SOURCE[0]}")/icon_sync" >/dev/null 2>&1 || true
-
-export NODE_ENV=production
+lock_runtime() {
+  ensure_runtime_dirs
+  exec 9>"$RUN_DIR/lifecycle.lock"
+  flock -w 25 9 || fail_visible "Docker Manager lifecycle is busy"
+}
 
 CMD="$APP_DIR/server/docker-manager"
 
@@ -71,37 +63,44 @@ systemd_available() {
 
 check_process() {
   local pid="$1"
-  kill -0 "$pid" 2>/dev/null
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [[ /proc/$pid/exe -ef "$CMD" ]]
+}
+
+running() {
+  local pid
+  [ -r "$DOCKER_MANAGER_PID_FILE" ] && read -r pid < "$DOCKER_MANAGER_PID_FILE" && check_process "$pid"
 }
 
 status_process() {
-  if [ -f "$DOCKER_MANAGER_PID_FILE" ]; then
-    local pid
-    pid="$(head -n 1 "$DOCKER_MANAGER_PID_FILE" | tr -d '[:space:]')"
-    if [ -n "$pid" ] && check_process "$pid"; then
-      return 0
-    fi
-    rm -f "$DOCKER_MANAGER_PID_FILE"
-  fi
+  running && [ -S "$DOCKER_MANAGER_SOCKET_FILE" ] && return 0
   return 3
 }
 
 start_process() {
-  if status_process; then
+  lock_runtime
+  if running; then
+    status_process || fail_visible "Docker Manager process exists but its socket is unavailable"
     return 0
   fi
-  ensure_runtime_dirs
-  rm -f "$DOCKER_MANAGER_SOCKET_FILE"
+  [ -x "$CMD" ] || fail_visible "Docker Manager executable not found: $CMD"
   log_msg "Starting Docker Manager"
-  bash -c "$CMD" >> "$DOCKER_MANAGER_LOG_FILE" 2>&1 &
-  printf '%s\n' "$!" > "$DOCKER_MANAGER_PID_FILE"
+  "$CMD" 9>&- >> "$DOCKER_MANAGER_LOG_FILE" 2>&1 &
+  local pid=$!
+  printf '%s\n' "$pid" > "$DOCKER_MANAGER_PID_FILE"
+  for _ in {1..100}; do
+    status_process && return 0
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  stop_process
+  fail_visible "Docker Manager did not become ready; check $DOCKER_MANAGER_LOG_FILE"
 }
 
 stop_process() {
   log_msg "Stopping Docker Manager"
   if [ -f "$DOCKER_MANAGER_PID_FILE" ]; then
     local pid
-    pid="$(head -n 1 "$DOCKER_MANAGER_PID_FILE" | tr -d '[:space:]')"
+    read -r pid < "$DOCKER_MANAGER_PID_FILE" || pid=''
     if [ -n "$pid" ] && check_process "$pid"; then
       kill -TERM "$pid" >> "$DOCKER_MANAGER_LOG_FILE" 2>&1 || true
       local count=0
@@ -115,7 +114,9 @@ stop_process() {
     fi
     rm -f "$DOCKER_MANAGER_PID_FILE"
   fi
-  rm -f "$DOCKER_MANAGER_SOCKET_FILE"
+  if [ -S "$DOCKER_MANAGER_SOCKET_FILE" ] && ! curl --max-time 2 -fsS --unix-socket "$DOCKER_MANAGER_SOCKET_FILE" http://localhost/api/health >/dev/null 2>&1; then
+    rm -f "$DOCKER_MANAGER_SOCKET_FILE"
+  fi
 }
 
 install_autostart() {
@@ -134,6 +135,7 @@ Wants=network-online.target docker.service
 Type=forking
 Environment="DOCKER_MANAGER_APP_DIR=$APP_DIR"
 Environment="DOCKER_MANAGER_VAR_DIR=$VAR_DIR"
+ExecCondition=$SCRIPT_PATH boot-check
 ExecStart=$SCRIPT_PATH start
 ExecStop=$SCRIPT_PATH stop
 PIDFile=$DOCKER_MANAGER_PID_FILE
@@ -177,8 +179,9 @@ remove_autostart() {
 
 case "${1:-}" in
   start) start_process ;;
-  stop) stop_process ;;
+  stop) lock_runtime; stop_process ;;
   status) status_process ;;
+  boot-check) if running; then exit 1; fi ;;
   install-autostart) install_autostart ;;
   remove-autostart) remove_autostart ;;
   *) exit 1 ;;
