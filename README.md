@@ -1,5 +1,8 @@
 # DockerStart
 
+> **[项目演变与接手指南](docs/PROJECT_HISTORY.md)** · 容器依赖的顺序启动、监测与守护工具。原生安装包和容器镜像是两条交付路线，升级修复另有专门分支。
+
+
 DockerStart is a container startup orchestration and guard tool for fnOS/NAS hosts.
 
 It provides two deployment modes:
