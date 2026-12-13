@@ -10,3 +10,4 @@ else
   rm -f "$restart_flag"
 fi
 "$script_dir/main" stop
+touch "$var_dir/run/upgrade-pending"

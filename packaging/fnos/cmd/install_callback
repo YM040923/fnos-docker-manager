@@ -2,15 +2,11 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-pkg_dir="$(cd "$script_dir/.." && pwd)"
-app_dest="${TRIM_APPDEST:-${DOCKER_MANAGER_APP_DIR:-}}"
-if [ -n "$app_dest" ] && [ -f "$pkg_dir/app.tgz" ]; then
-  mkdir -p "$app_dest"
-  tar -xzf "$pkg_dir/app.tgz" -C "$app_dest"
-  chmod +x "$app_dest/server/docker-manager" 2>/dev/null || true
+# fnOS can run install_callback between upgrade_init and upgrade_callback.
+if [[ ${TRIM_APP_STATUS:-} == UPGRADE || -n ${TRIM_OLD_APPVER:-} || -f ${TRIM_PKGVAR:-$script_dir/../var}/run/upgrade-pending ]]; then
+  exit 0
 fi
-
-"$(dirname "${BASH_SOURCE[0]}")/icon_sync" || true
-"$(dirname "${BASH_SOURCE[0]}")/main" install-autostart
-"$(dirname "${BASH_SOURCE[0]}")/main" start
+"$script_dir/icon_sync" || true
+"$script_dir/main" install-autostart
+"$script_dir/main" start
 echo "Docker Manager install callback"

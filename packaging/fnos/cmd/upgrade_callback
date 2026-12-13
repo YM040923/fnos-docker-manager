@@ -2,20 +2,11 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-pkg_dir="$(cd "$script_dir/.." && pwd)"
-app_dest="${TRIM_APPDEST:-${DOCKER_MANAGER_APP_DIR:-}}"
-if [ -n "$app_dest" ] && [ -f "$pkg_dir/app.tgz" ]; then
-  mkdir -p "$app_dest"
-  tar -xzf "$pkg_dir/app.tgz" -C "$app_dest"
-  chmod +x "$app_dest/server/docker-manager" 2>/dev/null || true
-fi
-
-"$(dirname "${BASH_SOURCE[0]}")/icon_sync" || true
-"$(dirname "${BASH_SOURCE[0]}")/main" install-autostart
-var_dir="${TRIM_PKGVAR:-}"
-if [ -z "$var_dir" ]; then
-  var_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/var"
-fi
+# The package manager already replaced target; extracting again unlinks a live executable.
+"$script_dir/icon_sync" || true
+"$script_dir/main" install-autostart
+var_dir="${TRIM_PKGVAR:-$script_dir/../var}"
+rm -f "$var_dir/run/upgrade-pending"
 restart_flag="$var_dir/run/restart-after-upgrade"
 if [ -f "$restart_flag" ]; then
   "$script_dir/main" start

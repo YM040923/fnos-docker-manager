@@ -159,7 +159,7 @@ if (mainScript.includes('systemctl enable "$SERVICE_NAME" || true')) {
 }
 
 const installCallback = text(requireEntry(top, "cmd/install_callback"));
-for (const expected of ['main" install-autostart', 'main" start', 'tar -xzf "$pkg_dir/app.tgz" -C "$app_dest"']) {
+for (const expected of ['main" install-autostart', 'main" start', 'upgrade-pending']) {
   if (!installCallback.includes(expected)) throw new Error(`install_callback missing startup handling: ${expected}`);
 }
 
@@ -175,11 +175,14 @@ for (const expected of ["restart-after-upgrade", 'main" status', 'main" stop']) 
 }
 
 const upgradeCallback = text(requireEntry(top, "cmd/upgrade_callback"));
+if ([installCallback, upgradeCallback].some(script => script.includes("app.tgz"))) {
+  throw new Error("fnOS callbacks must not re-extract the running server");
+}
 for (const expected of [
   "restart-after-upgrade",
+  "upgrade-pending",
   "/main\" install-autostart",
   "/main\" start",
-  'tar -xzf "$pkg_dir/app.tgz" -C "$app_dest"',
 ]) {
   if (!upgradeCallback.includes(expected)) throw new Error(`upgrade_callback missing restart handling: ${expected}`);
 }

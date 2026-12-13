@@ -20,6 +20,12 @@ test("fnOS lifecycle scripts register the background service for boot startup", 
   assert.match(main, /\/proc\/\$pid\/exe -ef/);
   assert.match(main, /flock -w/);
   assert.doesNotMatch(upgradeCallback, /start \|\| true/);
+  for (const callback of [installCallback, upgradeCallback]) {
+    assert.doesNotMatch(callback, /app\.tgz|tar -x/);
+    assert.match(callback, /upgrade-pending/);
+  }
+  assert.match(readScript("upgrade_init"), /touch .*upgrade-pending/);
+  assert.match(installCallback, /TRIM_OLD_APPVER[\s\S]*exit 0[\s\S]*main" start/);
   assert.doesNotMatch(readScript("upgrade_init"), /kill -/);
   assert.match(main, /remove_autostart\(\)/);
   assert.match(main, /WantedBy=multi-user\.target/);
